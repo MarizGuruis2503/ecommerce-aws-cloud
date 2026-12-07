@@ -1,0 +1,188 @@
+
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+
+Description: E-commerce Cloud Backend
+
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 10
+    MemorySize: 128
+    Architectures:
+      - x86_64
+    LoggingConfig:
+      LogFormat: JSON
+
+  Api:
+    Cors:
+      AllowMethods: "'GET,POST,OPTIONS'"
+      AllowHeaders: "'Content-Type,Authorization'"
+      AllowOrigin: "'*'"
+    Auth:
+      DefaultAuthorizer: CognitoAuthorizer
+      AddDefaultAuthorizerToCorsPreflight: false
+      Authorizers:
+        CognitoAuthorizer:
+          UserPoolArn: !GetAtt EcommerceUserPool.Arn
+
+
+Resources:
+
+
+  # Cognito user authentication
+  EcommerceUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: ecommerce-users
+      UsernameAttributes:
+        - email
+      AutoVerifiedAttributes:
+        - email
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+          RequireUppercase: true
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: false
+
+  # Flutter application client
+  EcommerceUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: ecommerce-flutter-client
+      UserPoolId: !Ref EcommerceUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_SRP_AUTH
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+
+
+  # Products database
+  ProductsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: ecommerce-products
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: productId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: productId
+          KeyType: HASH
+  
+  # Orders database
+  OrdersTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: ecommerce-orders
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: orderId
+          AttributeType: S
+        - AttributeName: customerId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: orderId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: CustomerOrdersIndex
+          KeySchema:
+            - AttributeName: customerId
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  # Asynchronous order processing queue
+  OrdersQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: ecommerce-orders-queue
+      VisibilityTimeout: 60
+      MessageRetentionPeriod: 86400
+
+  # Main REST API Lambda
+  EcommerceApiFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello_world/
+      Handler: app.lambda_handler
+      Environment:
+        Variables:
+          PRODUCTS_TABLE: !Ref ProductsTable
+          ORDERS_TABLE: !Ref OrdersTable
+          ORDERS_QUEUE: !Ref OrdersQueue
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ProductsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OrdersTable
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt OrdersQueue.QueueName
+      Events:
+        GetProducts:
+          Type: Api
+          Properties:
+            Path: /products
+            Method: get
+        CreateOrder:
+          Type: Api
+          Properties:
+            Path: /orders
+            Method: post
+        GetOrders:
+          Type: Api
+          Properties:
+            Path: /orders
+            Method: get
+
+  # Background order-processing Lambda
+  OrderWorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: hello_world/
+      Handler: worker.process_order
+      Environment:
+        Variables:
+          ORDERS_TABLE: !Ref OrdersTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref OrdersTable
+      Events:
+        ProcessOrder:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt OrdersQueue.Arn
+            BatchSize: 1
+
+Outputs:
+  EcommerceApiUrl:
+    Description: E-commerce REST API endpoint
+    Value: !Sub "https://${ServerlessRestApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/Prod/"
+
+  ProductsTableName:
+    Description: DynamoDB products table
+    Value: !Ref ProductsTable
+
+  OrdersTableName:
+    Description: DynamoDB orders table
+    Value: !Ref OrdersTable
+
+  OrdersQueueUrl:
+    Description: SQS orders queue URL
+    Value: !Ref OrdersQueue
+
+  CognitoUserPoolId:
+    Description: Cognito User Pool ID
+    Value: !Ref EcommerceUserPool
+
+  CognitoAppClientId:
+    Description: Cognito App Client ID for Flutter
+    Value: !Ref EcommerceUserPoolClient

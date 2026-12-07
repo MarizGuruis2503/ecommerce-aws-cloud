@@ -1,0 +1,35 @@
+
+[
+  {
+    "productId": "1",
+    "title": "Wireless Headphones",
+    "price": 59.99,
+    "description": "Comfortable wireless headphones with clear sound.",
+    "category": "electronics",
+    "image": "https://placehold.co/300x300?text=Headphones"
+  },
+  {
+    "productId": "2",
+    "title": "Smart Watch",
+    "price": 89.99,
+    "description": "Smart watch with fitness tracking features.",
+    "category": "electronics",
+    "image": "https://placehold.co/300x300?text=Smart+Watch"
+  },
+  {
+    "productId": "3",
+    "title": "Backpack",
+    "price": 39.99,
+    "description": "Lightweight everyday backpack.",
+    "category": "accessories",
+    "image": "https://placehold.co/300x300?text=Backpack"
+  },
+  {
+    "productId": "4",
+    "title": "Running Shoes",
+    "price": 74.99,
+    "description": "Comfortable shoes for everyday running.",
+    "category": "clothing",
+    "image": "https://placehold.co/300x300?text=Shoes"
+  }
+]
