@@ -60,7 +60,11 @@ class AuthService {
     return token as String;
   }
 
-  Future<void> signUp(String email, String password) async {
+  Future<void> signUp(
+    String email,
+    String password, {
+    required String name,
+  }) async {
     await _sendRequest(
       'SignUp',
       {
@@ -71,6 +75,10 @@ class AuthService {
           {
             'Name': 'email',
             'Value': email.trim(),
+          },
+          {
+            'Name': 'name',
+            'Value': name.trim(),
           },
         ],
       },

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/auth_provider.dart';
 import '../../providers/theme_provider.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -9,6 +10,7 @@ class ProfileScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
+    final authProvider = context.watch<AuthProvider>();
     final isDark = themeProvider.isDarkMode;
 
     return Scaffold(
@@ -35,14 +37,16 @@ class ProfileScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Ava Carter',
+                          authProvider.displayName,
                           style: Theme.of(context).textTheme.titleLarge?.copyWith(
                                 fontWeight: FontWeight.bold,
                               ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Premium Member',
+                          authProvider.name == null
+                              ? 'Signed in'
+                              : authProvider.email ?? '',
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 color: Theme.of(context).colorScheme.secondary,
                               ),
@@ -65,33 +69,12 @@ class ProfileScreen extends StatelessWidget {
                   subtitle: const Text('Switch between light and dark appearance'),
                   secondary: Icon(isDark ? Icons.dark_mode : Icons.light_mode),
                 ),
-                const Divider(height: 1),
-                const ListTile(
-                  leading: Icon(Icons.notifications_outlined),
-                  title: Text('Notifications'),
-                  subtitle: Text('Manage your updates'),
-                  trailing: Icon(Icons.chevron_right),
-                ),
-                const Divider(height: 1),
-                const ListTile(
-                  leading: Icon(Icons.payment_outlined),
-                  title: Text('Payment methods'),
-                  subtitle: Text('Cards and billing preferences'),
-                  trailing: Icon(Icons.chevron_right),
-                ),
-                const Divider(height: 1),
-                const ListTile(
-                  leading: Icon(Icons.lock_outline),
-                  title: Text('Privacy'),
-                  subtitle: Text('Control your data and security'),
-                  trailing: Icon(Icons.chevron_right),
-                ),
               ],
             ),
           ),
           const SizedBox(height: 20),
           FilledButton.icon(
-            onPressed: () {},
+            onPressed: () => context.read<AuthProvider>().signOut(),
             icon: const Icon(Icons.logout_outlined),
             label: const Text('Sign out'),
           ),

@@ -1,10 +1,11 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/product.dart';
 import '../../providers/cart_provider.dart';
 import '../../providers/favorite_provider.dart';
+import '../cart/cart_screen.dart';
+import '../../widgets/product_image.dart';
 
 class ProductDetailsScreen extends StatelessWidget {
   final Product product;
@@ -18,6 +19,19 @@ class ProductDetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final favorites = context.watch<FavoriteProvider>();
     final isFavorite = favorites.isFavorite(product);
+
+    void addToCart() {
+      context.read<CartProvider>().addToCart(product);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Product added to cart')),
+      );
+    }
+
+    void viewCart() {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const CartScreen()),
+      );
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FC),
@@ -48,14 +62,11 @@ class ProductDetailsScreen extends StatelessWidget {
                 children: [
                   Hero(
                     tag: 'product-${product.id}',
-                    child: CachedNetworkImage(
-                      imageUrl: product.image,
-                      height: 260,
-                      fit: BoxFit.contain,
-                      placeholder: (context, url) => const Center(
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 420),
+                        child: ProductImage(imageUrl: product.image),
                       ),
-                      errorWidget: (context, url, error) => const Icon(Icons.broken_image),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -119,39 +130,69 @@ class ProductDetailsScreen extends StatelessWidget {
               style: const TextStyle(fontSize: 16, height: 1.6),
             ),
             const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 56,
-                    child: ElevatedButton.icon(
-                      icon: const Icon(Icons.shopping_cart_outlined),
-                      label: const Text('Add To Cart'),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 400;
+
+                return Row(
+                  children: [
+                    Expanded(
+                      child: SizedBox(
+                        height: 56,
+                        child: compact
+                            ? FilledButton(
+                                onPressed: addToCart,
+                                style: FilledButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                                  textStyle: const TextStyle(fontSize: 12),
+                                ),
+                                child: const Text('Add to Cart'),
+                              )
+                            : ElevatedButton.icon(
+                                icon: const Icon(Icons.add_shopping_cart),
+                                label: const Text('Add to Cart'),
+                                onPressed: addToCart,
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: SizedBox(
+                        height: 56,
+                        child: compact
+                            ? OutlinedButton(
+                                onPressed: viewCart,
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                                  textStyle: const TextStyle(fontSize: 12),
+                                ),
+                                child: const Text('View Cart'),
+                              )
+                            : OutlinedButton.icon(
+                                icon: const Icon(Icons.shopping_cart_outlined),
+                                label: const Text('View Cart'),
+                                onPressed: viewCart,
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
                       onPressed: () {
-                        context.read<CartProvider>().addToCart(product);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Product added to cart')),
-                        );
+                        favorites.toggleFavorite(product);
                       },
+                      icon: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 200),
+                        child: Icon(
+                          isFavorite ? Icons.favorite : Icons.favorite_border,
+                          key: ValueKey(isFavorite),
+                          color: isFavorite ? Colors.red : null,
+                        ),
+                      ),
+                      iconSize: 24,
                     ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                IconButton.filled(
-                  onPressed: () {
-                    favorites.toggleFavorite(product);
-                  },
-                  icon: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: Icon(
-                      isFavorite ? Icons.favorite : Icons.favorite_border,
-                      key: ValueKey(isFavorite),
-                      color: isFavorite ? Colors.red : null,
-                    ),
-                  ),
-                  iconSize: 24,
-                ),
-              ],
+                  ],
+                );
+              },
             ),
           ],
         ),

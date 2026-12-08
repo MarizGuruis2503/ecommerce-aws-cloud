@@ -1,4 +1,6 @@
 
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
@@ -8,11 +10,14 @@ class AuthProvider extends ChangeNotifier {
 
   String? _idToken;
   String? _email;
+  String? _name;
   bool _isLoading = false;
   String _error = '';
 
   String? get idToken => _idToken;
   String? get email => _email;
+  String? get name => _name;
+  String get displayName => _name ?? _email ?? 'Account';
   bool get isLoading => _isLoading;
   String get error => _error;
 
@@ -22,8 +27,10 @@ class AuthProvider extends ChangeNotifier {
     _setLoading(true);
 
     try {
-      _idToken = await _authService.signIn(email, password);
+      final token = await _authService.signIn(email, password);
+      _idToken = token;
       _email = email.trim();
+      _name = _nameFromIdToken(token);
       _error = '';
     } catch (e) {
       _error = _cleanError(e);
@@ -33,11 +40,15 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> signUp(String email, String password) async {
+  Future<void> signUp(
+    String email,
+    String password, {
+    required String name,
+  }) async {
     _setLoading(true);
 
     try {
-      await _authService.signUp(email, password);
+      await _authService.signUp(email, password, name: name);
       _error = '';
     } catch (e) {
       _error = _cleanError(e);
@@ -81,6 +92,7 @@ class AuthProvider extends ChangeNotifier {
   void signOut() {
     _idToken = null;
     _email = null;
+    _name = null;
     _error = '';
     notifyListeners();
   }
@@ -97,5 +109,26 @@ class AuthProvider extends ChangeNotifier {
 
   String _cleanError(Object error) {
     return error.toString().replaceFirst('Exception: ', '');
+  }
+
+  String? _nameFromIdToken(String token) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return null;
+
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      ) as Map<String, dynamic>;
+
+      final name = payload['name']?.toString().trim();
+      if (name != null && name.isNotEmpty) return name;
+
+      final givenName = payload['given_name']?.toString().trim() ?? '';
+      final familyName = payload['family_name']?.toString().trim() ?? '';
+      final combinedName = '$givenName $familyName'.trim();
+      return combinedName.isEmpty ? null : combinedName;
+    } catch (_) {
+      return null;
+    }
   }
 }

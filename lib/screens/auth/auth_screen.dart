@@ -14,6 +14,7 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> {
   final _formKey = GlobalKey<FormState>();
 
+  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -25,6 +26,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
+    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -63,13 +65,22 @@ class _AuthScreenState extends State<AuthScreen> {
         await auth.signUp(
           _emailController.text.trim(),
           _passwordController.text,
+          name: _nameController.text.trim(),
         );
 
         if (!mounted) return;
 
         setState(() {
           _isVerifying = true;
+          _passwordController.clear();
+          _confirmPasswordController.clear();
         });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Account created. Check your email for a verification code.'),
+          ),
+        );
       } else {
         await auth.signIn(
           _emailController.text.trim(),
@@ -126,6 +137,14 @@ class _AuthScreenState extends State<AuthScreen> {
 
     if (!RegExp(r'^[^@]+@[^@]+\.[^@]+$').hasMatch(value.trim())) {
       return 'Please enter a valid email';
+    }
+
+    return null;
+  }
+
+  String? _validateName(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter your name';
     }
 
     return null;
@@ -197,6 +216,21 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: 32),
 
                     if (!_isVerifying) ...[
+                      if (_isRegistering) ...[
+                        TextFormField(
+                          controller: _nameController,
+                          textCapitalization: TextCapitalization.words,
+                          validator: _validateName,
+                          decoration: InputDecoration(
+                            labelText: 'Full name',
+                            prefixIcon: const Icon(Icons.person_outline),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                      ],
                       TextFormField(
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,

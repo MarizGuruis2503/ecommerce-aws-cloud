@@ -1,9 +1,10 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/product.dart';
+import '../providers/cart_provider.dart';
 import '../providers/favorite_provider.dart';
+import 'product_image.dart';
 
 class ProductCard extends StatelessWidget {
   final Product product;
@@ -18,6 +19,7 @@ class ProductCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final favorites = context.watch<FavoriteProvider>();
+    final cart = context.read<CartProvider>();
     final isFavorite = favorites.isFavorite(product);
 
     return InkWell(
@@ -55,13 +57,11 @@ class ProductCard extends StatelessWidget {
               Expanded(
                 child: Hero(
                   tag: 'product-${product.id}',
-                  child: CachedNetworkImage(
-                    imageUrl: product.image,
-                    fit: BoxFit.contain,
-                    placeholder: (context, url) =>
-                        const Center(child: CircularProgressIndicator()),
-                    errorWidget: (context, url, error) =>
-                        const Icon(Icons.error),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 220),
+                      child: ProductImage(imageUrl: product.image),
+                    ),
                   ),
                 ),
               ),
@@ -81,33 +81,50 @@ class ProductCard extends StatelessWidget {
 
               const SizedBox(height: 8),
 
-              /// Price + Cart Button
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    "\$${product.price.toStringAsFixed(2)}",
-                    style: const TextStyle(
-                      color: Colors.blue,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: Colors.blue,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Padding(
-                      padding: EdgeInsets.all(8),
-                      child: Icon(
-                        Icons.shopping_cart_outlined,
-                        color: Colors.white,
-                        size: 18,
+              Text(
+                "\$${product.price.toStringAsFixed(2)}",
+                style: const TextStyle(
+                  color: Colors.blue,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 18,
+                ),
+              ),
+              const SizedBox(height: 8),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact = constraints.maxWidth < 150;
+
+                  void addToCart() {
+                    cart.addToCart(product);
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Product added to cart'),
                       ),
-                    ),
-                  ),
-                ],
+                    );
+                  }
+
+                  return SizedBox(
+                    width: double.infinity,
+                    child: compact
+                        ? IconButton.filled(
+                            tooltip: 'Add to cart',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: addToCart,
+                            icon: const Icon(Icons.add_shopping_cart),
+                          )
+                        : FilledButton.icon(
+                            onPressed: addToCart,
+                            icon: const Icon(Icons.add_shopping_cart),
+                            label: const Text('Add to Cart'),
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size(0, 38),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                              ),
+                            ),
+                          ),
+                  );
+                },
               ),
             ],
           ),
